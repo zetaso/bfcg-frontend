@@ -77,7 +77,7 @@ export default function ServicesComponent() {
                         alt={service.title}
                         loading="lazy"
                         decoding="async"
-                        className="w-full aspect-video object-cover"
+                        className="w-full aspect-video object-cover group-hover:scale-105 duration-150"
                       />
                       <div
                         className="absolute inset-0 bg-black opacity-0 group-hover:opacity-15 transition-opacity duration-150"

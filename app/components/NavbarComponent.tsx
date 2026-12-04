@@ -1,3 +1,4 @@
+import { IconUserKey } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
@@ -58,6 +59,16 @@ export default function NavbarComponent() {
               {item.text}
             </Link>
           ))}
+          <Link
+            to={"/admin/login"}
+            className="md:h-full flex items-center justify-center px-8 py-4 md:py-0
+              text-[17px] text-charcoal border-t md:border-t-0 border-line
+              border-b-4 border-b-transparent
+              hover:bg-charcoal hover:text-paper hover:border-b-primary
+              transition-colors duration-150"
+          >
+            <IconUserKey stroke={1.25} />
+          </Link>
         </div>
       </nav>
     </header>

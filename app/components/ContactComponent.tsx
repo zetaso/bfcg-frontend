@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import SectionTitle from "./SectionTitle";
 import { useSettings } from "../lib/settings";
+import { IconBrandInstagram, IconBrandLinkedin, IconBrandWhatsapp, IconMail } from "@tabler/icons-react";
 
 type Field = "nombre" | "apellido" | "email" | "telefono" | "mensaje";
 
@@ -24,10 +25,10 @@ export default function ContactComponent() {
   // A channel whose value is cleared in site_settings is hidden.
   const email = t("contact.email").trim();
   const channels = [
-    { label: "LinkedIn", href: t("contact.linkedin_url").trim() },
-    { label: "WhatsApp", href: t("contact.whatsapp_url").trim() },
-    { label: email, href: email && `mailto:${email}` },
-    { label: "Instagram", href: t("contact.instagram_url").trim() },
+    { icon: <IconBrandLinkedin stroke={1.25}/>, label: "LinkedIn", href: t("contact.linkedin_url").trim() },
+    { icon: <IconBrandWhatsapp stroke={1.25}/>, label: "WhatsApp", href: t("contact.whatsapp_url").trim() },
+    { icon: <IconMail stroke={1.25}/>, label: email, href: email && `mailto:${email}` },
+    { icon: <IconBrandInstagram stroke={1.25}/>, label: "Instagram", href: t("contact.instagram_url").trim() },
   ].filter((c) => c.href);
   const [errors, setErrors] = useState<Partial<Record<Field, boolean>>>({});
 
@@ -51,7 +52,7 @@ export default function ContactComponent() {
       <div className="mx-auto max-w-300 px-4 flex flex-col gap-14">
         <SectionTitle title={t("contact.title")} />
 
-        <div className="flex flex-col md:flex-row gap-0 border-2 border-ink">
+        <div className="flex flex-col md:flex-row gap-0 border border-charcoal">
           <form onSubmit={onSubmit} noValidate className="md:w-2/3 bg-graphite p-8 md:p-10 flex flex-col gap-5">
             <h3 className="text-2xl font-semibold text-paper">{t("contact.form_title")}</h3>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -95,6 +96,7 @@ export default function ContactComponent() {
                     className="flex items-center gap-3 py-4 text-lg text-paper border-l-4 border-transparent
                       hover:border-primary hover:pl-3 hover:text-primary transition-all duration-150"
                   >
+                    {c.icon}
                     {c.label}
                   </a>
                 </li>

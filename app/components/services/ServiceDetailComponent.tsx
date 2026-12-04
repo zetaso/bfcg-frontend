@@ -136,7 +136,7 @@ export default function ServiceDetailComponent({ slug }: { slug: string }) {
               </div>
             </div>
 
-            <aside className="self-start bg-graphite text-paper p-8 flex flex-col gap-5 border-t-8 border-primary">
+            <aside className="self-start bg-charcoal text-paper p-8 flex flex-col gap-5 border-t-8 border-primary">
               {service.price_text && (
                 <div>
                   <span className="block text-xs uppercase tracking-widest text-paper/60">Valor</span>
