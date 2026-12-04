@@ -48,7 +48,7 @@ export async function fetchSettings(): Promise<Settings> {
   try {
     const res = await fetch(`${API_URL}/api/v1/sitesettings`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json = await res.json();
+    const json: any = await res.json(); // TODO(ssr): removed when this moves to a loader
     const rows: { key: string; value: string | null }[] = Array.isArray(json) ? json : json?.data ?? [];
     return Object.fromEntries(rows.map((r) => [r.key, r.value ?? ""]));
   } catch (err) {

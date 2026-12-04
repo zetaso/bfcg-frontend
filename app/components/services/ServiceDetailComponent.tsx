@@ -35,7 +35,7 @@ export default function ServiceDetailComponent({ slug }: { slug: string }) {
           throw new Error(`HTTP ${res.status}`);
         }
 
-        const json = await res.json();
+        const json: any = await res.json(); // TODO(ssr): removed when this moves to a loader
         if (active) {
           setService(json?.data ?? null);
         }

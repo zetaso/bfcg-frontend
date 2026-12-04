@@ -19,7 +19,7 @@ export default function TestimonialsComponent() {
     let active = true;
     fetch(`${API_URL}/api/v1/testimonials`)
       .then((res) => (res.ok ? res.json() : []))
-      .then((json) => active && setItems(Array.isArray(json) ? json : json?.data ?? []))
+      .then((json: any) => active && setItems(Array.isArray(json) ? json : json?.data ?? []))
       .catch(() => active && setItems([]));
     return () => {
       active = false;

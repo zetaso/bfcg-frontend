@@ -17,29 +17,37 @@ Ground rules for this work:
 
 ---
 
-## Step 0: Setup (≈1 h)
-- [ ] `git switch wip/admin-panel && git switch -c feat/ssr`
-- [ ] Check what Cloudflare's current React Router template uses, in a scratch folder, without touching
-      the repo: `npm create cloudflare@latest -- --framework=react-router`.
-      Note its `vite.config.ts`, `wrangler.jsonc`, `workers/app.ts` and the packages it installs
-      (expected: `@cloudflare/vite-plugin`, `wrangler`).
-- [ ] Apply the same setup here:
-  - [ ] add the Cloudflare Vite plugin and `wrangler` (dev dependencies);
-  - [ ] add `wrangler.jsonc` (name `bfcg`, `compatibility_date`, entry `workers/app.ts`);
-  - [ ] add `workers/app.ts` (the request handler that passes `env` to loaders through `context`);
-  - [ ] remove `@vercel/react-router`, `@react-router/node` and `@react-router/serve`, and the
-        `vercelPreset()` in `react-router.config.ts`;
-  - [ ] update the `dev` / `build` / `deploy` scripts to match the template;
-  - [ ] `react-router.config.ts`: `ssr: true`.
-- [ ] Local secrets file `.dev.vars` (gitignored) with:
-  - `SUPABASE_URL`, `SUPABASE_PUBLIC_KEY`
-  - `COOKIE_SECURE=false` (local http)
-- [ ] `pnpm dev` renders the current site with no errors. Commit: "Switch to SSR on Cloudflare Workers".
+## Step 0: Setup (≈1 h) ✅
+- [x] `git switch wip/admin-panel && git switch -c feat/ssr`
+- [x] Checked Cloudflare's React Router template (`npm create cloudflare@latest -- --framework=react-router`)
+      in a scratch folder. Differences from what this plan expected:
+  - `workers/app.ts` **doesn't pass `env` through `context`** any more. Server code imports it:
+    `import { env } from "cloudflare:workers"`. Step 1 is updated to match.
+  - typecheck runs `wrangler types`, which writes `worker-configuration.d.ts` (gitignored) with a typed
+    `Env` built from `wrangler.jsonc` and `.dev.vars`. Rerun it (`pnpm cf-typegen`) after changing either.
+  - TypeScript is split: `tsconfig.cloudflare.json` (app + worker) and `tsconfig.node.json` (vite config).
+- [x] Applied the same setup here:
+  - [x] `@cloudflare/vite-plugin` and `wrangler` (dev dependencies). pnpm 11 needed `esbuild` and
+        `workerd` allowed to run install scripts (`allowBuilds` in `pnpm-workspace.yaml`);
+  - [x] `wrangler.jsonc` (name `bfcg`, entry `workers/app.ts`). `compatibility_date` is `2026-11-30`,
+        the newest date the installed `workerd` supports (pnpm 11 holds back brand-new releases);
+  - [x] `workers/app.ts`, copied from the template;
+  - [x] removed `@vercel/react-router`, `@react-router/node`, `@react-router/serve`, `vercelPreset()`,
+        the old Node `Dockerfile` and the tracked `.vercel/` build output;
+  - [x] scripts: `dev`, `build`, `typecheck`, `deploy`, `preview`, `cf-typegen`;
+  - [x] `react-router.config.ts`: `ssr: true`.
+- [x] `.dev.vars` (gitignored) created from `.dev.vars.example`. **Fill in** `SUPABASE_URL` and
+      `SUPABASE_PUBLIC_KEY` before step 1.
+- [x] `pnpm typecheck` and `pnpm build` pass; `pnpm dev` serves every route (unknown URLs give 404).
+      Cloudflare's types make `res.json()` return `{}`, so the old `fetch(API_URL…)` calls got a
+      temporary `any` (marked `TODO(ssr)`; they disappear in steps 2, 5 and 7).
+      Note: the server still sends only the `HydrateFallback` shell, because every route uses a
+      `clientLoader`. Real server HTML starts in step 2.
 
 ## Step 1: Server modules (≈2 h)
 Everything under `app/lib/.server/` is never sent to the browser (React Router enforces this).
-- [ ] `app/lib/.server/env.ts`: a typed helper that reads `context.cloudflare.env` and fails loudly
-      if a variable is missing.
+- [ ] `app/lib/.server/env.ts`: a typed helper around `import { env } from "cloudflare:workers"`
+      that fails loudly if a variable is missing (the `Env` type comes from `worker-configuration.d.ts`).
 - [ ] `app/lib/.server/supabase.ts`: port of `api/src/config/supabase.js`:
   - `anonClient(env)`
   - `authClient(env)` (fresh per login/refresh)
@@ -49,10 +57,10 @@ Everything under `app/lib/.server/` is never sent to the browser (React Router e
     `secure` (env), `sameSite: "lax"`, **path `/admin`**;
   - `touchSession`, `refreshTokens`, `signOutAtSupabase`;
   - `jwtClaims` using `atob` instead of `Buffer` (the Workers runtime has no `Buffer` unless `nodejs_compat` is on).
-- [ ] `app/lib/.server/admin.ts`: `requireAdmin(request, context)`, a port of `middleware/requireAdmin.js`:
+- [ ] `app/lib/.server/admin.ts`: `requireAdmin(request)`, a port of `middleware/requireAdmin.js`:
   - returns `{ db, user, session, headers }` (`headers` holds `Set-Cookie` when tokens were refreshed);
   - on failure it **throws** `redirect("/admin/login?expired=1")` with cookie-clearing headers;
-  - every admin loader and action starts with `const admin = await requireAdmin(request, context)`
+  - every admin loader and action starts with `const admin = await requireAdmin(request)`
     and returns `data(payload, { headers: admin.headers })`.
 - [ ] `app/lib/.server/security.ts`:
   - `assertSameOrigin(request)` for every action (the `Origin` header must equal `new URL(request.url).origin`).

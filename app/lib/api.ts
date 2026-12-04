@@ -27,7 +27,7 @@ try {
 
 async function readError(res: Response) {
   try {
-    const body = await res.json();
+    const body: any = await res.json(); // TODO(ssr): file deleted in step 5
     return body?.error ?? `Error ${res.status}`;
   } catch {
     return `Error ${res.status}`;

@@ -1,0 +1,15 @@
+/**
+ * Wrangler config: https://developers.cloudflare.com/workers/wrangler/configuration/
+ * Secrets (SUPABASE_URL, SUPABASE_PUBLIC_KEY) go in .dev.vars locally
+ * and `wrangler secret put` in production, never here.
+ */
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "bfcg",
+	"compatibility_date": "2026-11-30",
+	"main": "./workers/app.ts",
+	"observability": {
+		"enabled": true
+	},
+	"upload_source_maps": true
+}
