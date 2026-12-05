@@ -8,8 +8,8 @@ import {
 export default [
     layout("./layouts/Main.tsx", [
         index("./pages/Home.tsx"),
-        route("services", "./pages/Services.tsx"),
-        route("services/:slug", "./pages/ServiceDetail.tsx"),
+        route("servicios", "./pages/Services.tsx"),
+        route("servicios/:slug", "./pages/ServiceDetail.tsx"),
     ]),
 
     // route("login", "./pages/Login.tsx"),
@@ -18,9 +18,9 @@ export default [
     route("admin/login", "./pages/admin/Login.tsx"),
     route("admin", "./layouts/Admin.tsx", [
         index("./pages/admin/Settings.tsx"),
-        route("services", "./pages/admin/Services.tsx"),
-        route("services/:id", "./pages/admin/ServiceEdit.tsx"),
-        route("testimonials", "./pages/admin/Testimonials.tsx"),
+        route("servicios", "./pages/admin/Services.tsx"),
+        route("servicios/:id", "./pages/admin/ServiceEdit.tsx"),
+        route("testimonios", "./pages/admin/Testimonials.tsx"),
     ]),
 
 ] satisfies RouteConfig;

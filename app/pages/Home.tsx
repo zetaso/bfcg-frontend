@@ -5,7 +5,6 @@ import TestimonialsComponent from "../components/TestimonialsComponent";
 import ContactComponent from "../components/ContactComponent";
 
 export default function Home() {
-
   return (
     <div>
       <HeroComponent/>
