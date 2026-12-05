@@ -2,3 +2,4 @@ SUPABASE_URL=
 SUPABASE_PUBLIC_KEY=
 # local http, so cookies cannot be Secure
 COOKIE_SECURE=false
+ALLOWED_ORIGINS=['*']
