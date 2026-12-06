@@ -24,7 +24,7 @@ export default function AboutComponent() {
               <Markdown>{t("about.body")}</Markdown>
             </div>
             <Link
-              to="/services"
+              to="/servicios"
               className="px-6 py-3 bg-graphite text-paper text-lg font-semibold
                 hover:bg-primary hover:text-charcoal transition-colors duration-150"
             >

@@ -1,7 +1,5 @@
-import { useEffect, useState } from "react";
 import SectionTitle from "./SectionTitle";
 import { useSettings } from "../lib/settings";
-import { API_URL } from "../lib/api";
 
 type Testimonial = {
   id: string;
@@ -11,22 +9,10 @@ type Testimonial = {
 };
 
 /** Featured testimonials (the API only returns those). Renders nothing when there are none. */
-export default function TestimonialsComponent() {
+export default function TestimonialsComponent({ testimonials } : { testimonials: Testimonial[]}) {
   const t = useSettings();
-  const [items, setItems] = useState<Testimonial[]>([]);
 
-  useEffect(() => {
-    let active = true;
-    fetch(`${API_URL}/api/v1/testimonials`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((json: any) => active && setItems(Array.isArray(json) ? json : json?.data ?? []))
-      .catch(() => active && setItems([]));
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  if (items.length === 0) return null;
+  if (testimonials.length === 0) return null;
 
   const subtitle = t("testimonials.subtitle").trim();
 
@@ -36,7 +22,7 @@ export default function TestimonialsComponent() {
         <SectionTitle title={t("testimonials.title")} subtitle={subtitle || undefined} />
 
         <div className="grid border-t border-l border-line md:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
+          {testimonials.map((item) => (
             <figure key={item.id} className="bg-paper p-8 flex flex-col gap-6 border-b border-r border-line">
               <span aria-hidden className="h-12 w-12 bg-primary flex items-center justify-center font-display text-4xl font-bold text-charcoal leading-none pt-3">
                 “

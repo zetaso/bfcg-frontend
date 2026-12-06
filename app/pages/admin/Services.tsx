@@ -86,7 +86,7 @@ export default function AdminServices({ loaderData }: Route.ComponentProps) {
           </p>
         </div>
         <Link
-          to="/admin/services/new"
+          to="/admin/servicios/new"
           className="px-5 py-3 bg-primary text-charcoal text-sm font-bold uppercase tracking-wide hover:bg-primary-dark"
         >
           + Nuevo servicio
@@ -143,7 +143,7 @@ export default function AdminServices({ loaderData }: Route.ComponentProps) {
                   {s.is_active ? "Ocultar" : "Mostrar"}
                 </Button>
                 <Link
-                  to={`/admin/services/${s.id}`}
+                  to={`/admin/servicios/${s.id}`}
                   className="px-4 flex items-center text-sm font-bold uppercase tracking-wide bg-charcoal text-paper hover:bg-graphite"
                 >
                   Editar

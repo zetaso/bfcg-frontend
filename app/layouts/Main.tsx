@@ -2,11 +2,12 @@ import { Outlet } from "react-router";
 import type { Route } from "./+types/Main";
 import Footer from "../components/FooterComponent";
 import Navbar from "../components/NavbarComponent";
-import { fetchSettings, SettingsProvider } from "../lib/settings";
+import { SettingsProvider } from "../lib/settings";
+import { getSettings } from "~/lib/.server/queries";
 
 // Load the editable site text once, before first render, so visitors never see stale copy flash.
-export async function clientLoader() {
-  return { settings: await fetchSettings() };
+export async function loader() {
+  return { settings: await getSettings() };
 }
 
 export default function MainLayout({ loaderData }: Route.ComponentProps) {

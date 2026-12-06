@@ -69,7 +69,7 @@ export default function AdminServiceEdit({ loaderData }: Route.ComponentProps) {
           method: "POST",
           body: JSON.stringify(body),
         });
-        navigate(`/admin/services/${data.id}`, { replace: true });
+        navigate(`/admin/servicios/${data.id}`, { replace: true });
       } else {
         const { data } = await adminFetch<{ data: Service }>(`/services/${initial.id}`, {
           method: "PUT",
@@ -88,13 +88,13 @@ export default function AdminServiceEdit({ loaderData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <Link to="/admin/services" className="self-start text-sm text-steel hover:text-charcoal">
+        <Link to="/admin/servicios" className="self-start text-sm text-steel hover:text-charcoal">
           ← Volver a servicios
         </Link>
         <h1 className="text-3xl font-bold text-ink">{isNew ? "Nuevo servicio" : form.title || "Editar servicio"}</h1>
         {!isNew && form.is_active && (
           <a
-            href={`/services/${form.slug}`}
+            href={`/servicios/${form.slug}`}
             target="_blank"
             rel="noreferrer"
             className="self-start text-sm font-semibold text-charcoal underline underline-offset-4 hover:text-primary-dark"

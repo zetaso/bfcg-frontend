@@ -5,7 +5,7 @@ import { Link } from "react-router";
 const MENU = [
   { text: "Inicio", to: "/#home" },
   { text: "Nosotros", to: "/#nosotros" },
-  { text: "Servicios", to: "/#servicios" },
+  { text: "Servicios", to: "/servicios" },
   { text: "Contacto", to: "/#contacto" },
 ];
 

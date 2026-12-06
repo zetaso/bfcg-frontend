@@ -1,7 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
-
 /**
  * Fallback copy, used only when a key is missing from site_settings or the API is unreachable.
  * The database is the source of truth; keep these in sync with the seed migration.
@@ -42,20 +40,6 @@ export const DEFAULT_SETTINGS = {
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;
 export type Settings = Record<string, string>;
-
-/** Fetches site_settings as a key → value map. Never throws: falls back to defaults. */
-export async function fetchSettings(): Promise<Settings> {
-  try {
-    const res = await fetch(`${API_URL}/api/v1/sitesettings`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const json: any = await res.json(); // TODO(ssr): removed when this moves to a loader
-    const rows: { key: string; value: string | null }[] = Array.isArray(json) ? json : json?.data ?? [];
-    return Object.fromEntries(rows.map((r) => [r.key, r.value ?? ""]));
-  } catch (err) {
-    console.error("No se pudieron cargar los textos del sitio:", err);
-    return {};
-  }
-}
 
 const SettingsContext = createContext<Settings>({});
 

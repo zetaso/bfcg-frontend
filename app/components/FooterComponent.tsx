@@ -4,7 +4,7 @@ import { useSettings } from "../lib/settings";
 const LINKS = [
   { text: "Inicio", to: "/" },
   { text: "Nosotros", to: "/#nosotros" },
-  { text: "Servicios", to: "/services" },
+  { text: "Servicios", to: "/servicios" },
   { text: "Contáctanos", to: "/#contacto" },
 ];
 
