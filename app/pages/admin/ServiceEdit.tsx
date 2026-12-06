@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import type { Route } from "./+types/ServiceEdit";
-import { adminFetch, uploadImage } from "../../lib/api";
 import { Button, ConfirmButton, Field, Notice, Panel, inputClass } from "../../components/admin/ui";
 import type { Highlight, Service } from "./Services";
 

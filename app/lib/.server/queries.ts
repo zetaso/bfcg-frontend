@@ -1,5 +1,5 @@
 import type { Settings } from "../settings";
-import { anonClient } from "./supabase";
+import { anonClient, userClient } from "./supabase";
 
 export async function getActiveServices() {
   const { data, error } = await anonClient()

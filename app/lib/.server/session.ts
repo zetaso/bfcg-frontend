@@ -2,8 +2,9 @@ import { createCookie } from "react-router";
 import { anonClient, authClient, userClient } from "./supabase";
 import { cookieSecure } from "./env";
 
-// path "/admin": the browser only sends these to admin pages, never to public ones
-const base = { httpOnly: true, sameSite: "lax" as const, path: "/admin" };
+// path "/" (not "/admin"): React Router fetches loader data from URLs like /admin.data,
+// which a cookie with path "/admin" doesn't cover. HttpOnly + SameSite=Lax still protect them.
+const base = { httpOnly: true, sameSite: "lax" as const, path: "/" };
 const accessCookie = createCookie("bfcg_admin_at", base);
 const refreshCookie = createCookie("bfcg_admin_rt", base);
 

@@ -1,33 +1,48 @@
 import { useEffect, useMemo, useState } from "react";
-import { useBlocker } from "react-router";
 import type { Route } from "./+types/Settings";
-import { adminFetch } from "../../lib/api";
 import { Button, Field, Panel, inputClass } from "../../components/admin/ui";
-
-type SettingRow = {
-  key: string;
-  section: string;
-  kind: "text" | "textarea" | "markdown" | "url" | "email";
-  label: string;
-  value: string;
-  display_order: number;
-};
+import { requireAdmin } from "~/lib/.server/admin";
+import { data, useBlocker, useFetcher } from "react-router";
+import { assertSameOrigin } from "~/lib/.server/security";
+import { getSettings, updateSettings, type SettingRow } from "~/lib/.server/adminQueries";
 
 // sections in page order; anything else is listed after these
 const SECTION_ORDER = ["Portada", "Nosotros", "Servicios", "Testimonios", "Contacto", "Pie de página"];
 
-export async function clientLoader() {
-  const { data } = await adminFetch<{ data: SettingRow[] }>("/sitesettings");
-  return { rows: data };
+export async function loader({ request }: Route.LoaderArgs) {
+  const admin = await requireAdmin(request);
+  const rows = await getSettings(admin.db);
+  return data({ rows }, { headers: admin.headers });
+}
+
+export async function action({ request }: Route.ActionArgs) {
+  assertSameOrigin(request);
+  const admin = await requireAdmin(request);
+
+  const body = (await request.json()) as { values?: unknown };
+  const values = body.values;
+  if (!values || typeof values !== "object" || Array.isArray(values)) {
+    return data({ error: "Formato inválido." }, { status: 400, headers: admin.headers });
+  }
+  if (Object.values(values).some((v) => typeof v !== "string")) {
+    return data({ error: "Todos los valores deben ser texto." }, { status: 400, headers: admin.headers });
+  }
+
+  const result = await updateSettings(admin.db, values as Record<string, string>);
+  return data({ ok: true as const, ...result }, { headers: admin.headers });
 }
 
 export default function AdminSettings({ loaderData }: Route.ComponentProps) {
-  const [saved, setSaved] = useState<Record<string, string>>(() =>
-    Object.fromEntries(loaderData.rows.map((r) => [r.key, r.value])),
+  const fetcher = useFetcher<typeof action>();
+
+  const saved = useMemo(
+    () => Object.fromEntries(loaderData.rows.map((r) => [r.key, r.value])),
+    [loaderData.rows],
   );
   const [draft, setDraft] = useState(saved);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+
+  const busy = fetcher.state !== "idle";
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
 
   const sections = useMemo(() => {
     const groups = new Map<string, SettingRow[]>();
@@ -54,19 +69,9 @@ export default function AdminSettings({ loaderData }: Route.ComponentProps) {
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
 
-  const save = async () => {
-    setBusy(true);
-    setNotice(null);
-    try {
-      const values = Object.fromEntries(changed.map((k) => [k, draft[k]]));
-      await adminFetch("/sitesettings", { method: "PUT", body: JSON.stringify({ values }) });
-      setSaved({ ...saved, ...values });
-      setNotice({ kind: "ok", text: `Cambios guardados (${changed.length}). Ya se ven en el sitio.` });
-    } catch (err) {
-      setNotice({ kind: "error", text: err instanceof Error ? err.message : "No se pudo guardar." });
-    } finally {
-      setBusy(false);
-    }
+  const save = () => {
+    const values = Object.fromEntries(changed.map((k) => [k, draft[k]]));
+    fetcher.submit({ values }, { method: "post", encType: "application/json" });
   };
 
   return (
@@ -108,16 +113,18 @@ export default function AdminSettings({ loaderData }: Route.ComponentProps) {
       <div className="fixed bottom-0 inset-x-0 z-40 bg-charcoal border-t-4 border-primary pb-[env(safe-area-inset-bottom,0px)]">
         <div className="max-w-300 mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-paper min-w-0 flex-1">
-            {notice ? (
-              <span className={notice.kind === "error" ? "text-primary" : "text-paper"}>{notice.text}</span>
+            {result && "error" in result ? (
+              <span className="text-primary">{result.error}</span>
             ) : dirty ? (
               `${changed.length} cambio(s) sin guardar`
+            ) : result && "ok" in result ? (
+              `Cambios guardados (${result.updated}). Ya se ven en el sitio.`
             ) : (
               "Sin cambios pendientes"
             )}
           </div>
           <div className="flex gap-2">
-            <Button variant="ghost" disabled={!dirty || busy} onClick={() => (setDraft(saved), setNotice(null))}>
+            <Button variant="ghost" disabled={!dirty || busy} onClick={() => setDraft(saved)}>
               Descartar
             </Button>
             <Button disabled={!dirty || busy} onClick={save}>

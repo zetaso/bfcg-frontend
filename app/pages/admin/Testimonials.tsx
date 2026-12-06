@@ -1,6 +1,5 @@
 import { useState } from "react";
 import type { Route } from "./+types/Testimonials";
-import { adminFetch } from "../../lib/api";
 import { Button, ConfirmButton, Field, Notice, inputClass } from "../../components/admin/ui";
 import type { Service } from "./Services";
 

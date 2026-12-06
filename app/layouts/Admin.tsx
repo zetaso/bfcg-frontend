@@ -1,13 +1,22 @@
-import { NavLink, Outlet, redirect } from "react-router";
+import { data, Form, NavLink, Outlet } from "react-router";
 import type { Route } from "./+types/Admin";
-import { currentSession, logout, LOGIN_PATH } from "../lib/api";
+import { requireAdmin } from "~/lib/.server/admin";
 import SessionWatcher from "../components/admin/SessionWatcher";
 
-// Guard: every /admin page needs a live admin session.
-export async function clientLoader() {
-  const me = await currentSession();
-  if (!me) throw redirect(LOGIN_PATH);
-  return { email: me.user.email, session: me.session };
+// Guard: every /admin page needs a live admin session (checked on the server, from the cookies).
+// Without one, requireAdmin throws a redirect to /admin/login.
+export async function loader({ request }: Route.LoaderArgs) {
+  const admin = await requireAdmin(request);
+  return data(
+    {
+      email: admin.user.email,
+      session: {
+        idle_timeout_seconds: admin.session.idle_timeout_seconds,
+        expires_at: admin.session.expires_at,
+      },
+    },
+    { headers: admin.headers }, // refreshed cookies, if the token was renewed
+  );
 }
 
 const TABS = [
@@ -29,9 +38,9 @@ export default function AdminLayout({ loaderData }: Route.ComponentProps) {
             <a href="/" target="_blank" rel="noreferrer" className="hover:text-primary">
               Ver sitio
             </a>
-            <button type="button" onClick={logout} className="hover:text-primary hover:cursor-pointer">
-              Cerrar sesión
-            </button>
+            <Form method="post" action="/admin/logout">
+              <button type="submit" className="hover:text-primary hover:cursor-pointer">Cerrar sesión</button>
+            </Form>
           </div>
         </div>
         <nav className="max-w-300 mx-auto px-4 flex">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { adminFetch, goToLogin, SESSION_TOUCH_EVENT, type Me, type SessionInfo } from "../../lib/api";
 import { Button } from "./ui";
+
+type SessionInfo = { idle_timeout_seconds: number; expires_at: string };
 
 const WARN_BEFORE_MS = 2 * 60 * 1000;
 // While she is typing or clicking, tell the server at most this often so real activity isn't "idle".
@@ -12,6 +13,11 @@ const fmt = (ms: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** Full reload to the login page; ?expired=1 shows the "session expired" notice there. */
+function goToLogin() {
+  window.location.assign("/admin/login?expired=1");
+}
+
 /**
  * Mirrors the server's session limits so she gets a warning before being logged out.
  * The server is the authority: this only warns, keeps a working session alive, and redirects.
@@ -20,25 +26,34 @@ export default function SessionWatcher({ initial }: { initial: SessionInfo }) {
   const [session, setSession] = useState(initial);
   const lastTouch = useRef(Date.now());
   const lastActivity = useRef(0);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
-    const onTouch = () => (lastTouch.current = Date.now());
+    setNow(Date.now())
+
     const onActivity = () => (lastActivity.current = Date.now());
-    window.addEventListener(SESSION_TOUCH_EVENT, onTouch);
     ACTIVITY_EVENTS.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
     return () => {
-      window.removeEventListener(SESSION_TOUCH_EVENT, onTouch);
       ACTIVITY_EVENTS.forEach((e) => window.removeEventListener(e, onActivity));
     };
   }, []);
 
+  // The Admin layout loader re-runs on every navigation and save, and each run touches the
+  // session on the server. So a new `initial` means "the server just saw activity".
+  useEffect(() => {
+    setSession(initial);
+    lastTouch.current = Date.now();
+  }, [initial]);
+
   const keepAlive = async () => {
     try {
-      const me = await adminFetch<Me>("/me");
+      const res = await fetch("/admin/session");          // same origin: cookies are sent automatically
+      if (res.redirected) return goToLogin();          // requireAdmin redirected: session is over
+      // res.json() is `unknown`: say what /admin/session returns (see pages/admin/Session.ts)
+      const me = (await res.json()) as { email: string; session: SessionInfo };
       setSession(me.session);
     } catch {
-      /* adminFetch already redirects when the session is over */
+      /* network hiccup: the next keep-alive or the countdown handles it */
     }
   };
 
@@ -61,7 +76,7 @@ export default function SessionWatcher({ initial }: { initial: SessionInfo }) {
   const remaining = deadline - now;
 
   useEffect(() => {
-    if (remaining <= 0) goToLogin(true);
+    if (remaining <= 0) goToLogin();
   }, [remaining]);
 
   if (remaining > WARN_BEFORE_MS) return null;

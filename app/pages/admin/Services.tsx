@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { data, Link } from "react-router";
 import type { Route } from "./+types/Services";
-import { adminFetch } from "../../lib/api";
 import { Button, ConfirmButton, Notice } from "../../components/admin/ui";
+import { getServices } from "~/lib/.server/adminQueries";
+import { requireAdmin } from "~/lib/.server/admin";
 
 export type Highlight = {
   id: string;
@@ -27,9 +28,10 @@ export type Service = {
   highlights?: Highlight[];
 };
 
-export async function clientLoader() {
-  const { data } = await adminFetch<{ data: Service[] }>("/services");
-  return { services: data };
+export async function loader({ request }: Route.LoaderArgs) {
+  const admin = await requireAdmin(request);   // not logged in → redirected to /admin/login
+  const services = await getServices(admin.db);
+  return data({ services }, { headers: admin.headers });
 }
 
 export default function AdminServices({ loaderData }: Route.ComponentProps) {
