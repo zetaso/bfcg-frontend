@@ -98,10 +98,9 @@ export default function AdminServices({ loaderData }: Route.ComponentProps) {
     ? [...draft.filter((id) => byId.has(id)), ...serverOrder.filter((id) => !draft.includes(id))]
     : serverOrder;
   
-  const moved = serverOrder.map((v, i) => v !== order[i])
-  
   const services = order.map((id) => byId.get(id)!).filter(Boolean);
   const dirty = order.join() !== serverOrder.join();
+  const moved = serverOrder.map((v, i) => v !== order[i])
 
   const blocker = useBlocker(dirty);
   useEffect(() => {
@@ -208,7 +207,7 @@ export default function AdminServices({ loaderData }: Route.ComponentProps) {
         </DndContext>
       )}
 
-      <div className="flex gap-2">
+      <div className="flex gap-2 justify-end">
         <Button variant="ghost" disabled={!dirty || busy} onClick={discard}>
           Descartar
         </Button>

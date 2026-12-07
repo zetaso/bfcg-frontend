@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Route } from "./+types/Testimonials";
 import { Button, ConfirmButton, Field, Notice, inputClass } from "../../components/admin/ui";
-import type { Service } from "./Services";
+import { createTestimonial, deleteTestimonial, getServices, getTestimonials, reorderTestimonials, updateTestimonial, type TestimonialInput } from "~/lib/.server/adminQueries";
+import { requireAdmin } from "~/lib/.server/admin";
+import { data, useBlocker, useFetcher } from "react-router";
+import { assertSameOrigin } from "~/lib/.server/security";
 
-type Testimonial = {
+export type Testimonial = {
   id: string;
   client_name: string;
   client_role: string | null;
@@ -26,40 +29,117 @@ const toDraft = (t?: Testimonial): Draft => ({
   is_featured: t?.is_featured ?? true,
 });
 
-const message = (err: unknown) => (err instanceof Error ? err.message : "Ocurrió un error.");
-
-export async function clientLoader() {
+export async function loader({ request }: Route.LoaderArgs) {
+  const admin = await requireAdmin(request);   // not logged in → redirected to /admin/login
   const [testimonials, services] = await Promise.all([
-    adminFetch<{ data: Testimonial[] }>("/testimonials"),
-    adminFetch<{ data: Service[] }>("/services"),
+    getTestimonials(admin.db),
+    getServices(admin.db)
   ]);
+  return data({ testimonials, services }, { headers: admin.headers });
+}
+
+// What the page can send. One action, three kinds of write, told apart by `intent`.
+type TestimonialsRequest =
+  | { intent: "create"; values: Draft}
+  | { intent: "update"; id: string; values: Draft }
+  | { intent: "reorder"; ids: string[] }
+  | { intent: "delete"; id: string };
+
+function clean(v: Draft): TestimonialInput | string {
+  const client_name = v?.client_name?.trim();
+  const quote = v?.quote?.trim();
+  if (!client_name) return "El nombre del cliente es obligatorio.";
+  if (!quote) return "El testimonio es obligatorio.";
   return {
-    testimonials: testimonials.data,
-    services: services.data.map((s) => ({ id: s.id, title: s.title })),
+    client_name,
+    quote,
+    client_role: v.client_role?.trim() || null,   // "" → null
+    service_id: v.service_id || null,             // "Ninguno" → null
+    is_featured: v.is_featured === true,
   };
 }
 
-export default function AdminTestimonials({ loaderData }: Route.ComponentProps) {
-  const [items, setItems] = useState(loaderData.testimonials);
-  const [adding, setAdding] = useState(false);
-  const [moving, setMoving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export async function action({ request }: Route.ActionArgs) {
+  assertSameOrigin(request);
+  const admin = await requireAdmin(request);   // outside the try: its redirect must not be caught
 
-  const move = async (index: number, delta: -1 | 1) => {
-    const next = [...items];
-    const [item] = next.splice(index, 1);
-    next.splice(index + delta, 0, item);
-    setItems(next);
-    setMoving(true);
-    setError(null);
-    try {
-      await adminFetch("/testimonials/order", { method: "PUT", body: JSON.stringify({ ids: next.map((t) => t.id) }) });
-    } catch (err) {
-      setError(message(err));
-    } finally {
-      setMoving(false);
+  const body = (await request.json()) as TestimonialsRequest;
+  const fail = (error: string, status = 400) => data({ error }, { status, headers: admin.headers });
+
+  try {
+    switch (body.intent) {
+      case "create": {
+        const row = clean(body.values);
+        if (typeof row === "string") return fail(row);
+        await createTestimonial(admin.db, row);
+        break;
+      }
+
+      case "update": {
+        const row = clean(body.values);
+        if (typeof row === "string") return fail(row);
+        if (typeof body.id !== "string") return fail("Datos inválidos.");
+        if (!(await updateTestimonial(admin.db, body.id, row))) return fail("Testimonio no encontrado.", 404);
+        break;
+      }
+
+      case "reorder":
+        if (!Array.isArray(body.ids) || body.ids.length === 0) return fail("Se esperaba una lista de testimonios.");
+        await reorderTestimonials(admin.db, body.ids);
+        break;
+
+      case "delete":
+        if (typeof body.id !== "string") return fail("Datos inválidos.");
+        if (!(await deleteTestimonial(admin.db, body.id))) return fail("Testimonio no encontrado.", 404);
+        break;
+
+      default:
+        return fail("Acción desconocida.");
     }
+  } catch (err) {
+    console.error("[admin/testimonios]", err);  // shows in the pnpm dev terminal
+    return fail("No se pudo guardar. Intenta de nuevo.", 500);
+  }
+
+  return data({ ok: true as const }, { headers: admin.headers });
+}
+
+export default function AdminTestimonials({ loaderData }: Route.ComponentProps) {
+  const orderFetcher = useFetcher<typeof action>();
+  const savingOrder = orderFetcher.state !== "idle";
+  const orderError = orderFetcher.state === "idle" && orderFetcher.data && "error" in orderFetcher.data ? orderFetcher.data.error : null;
+
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [adding, setAdding] = useState(false);
+  
+  const serverOrder = loaderData.testimonials.map((s) => s.id);
+  const byId = new Map(loaderData.testimonials.map((s) => [s.id, s]));
+  
+  const order = draft
+    ? [...draft.filter((id) => byId.has(id)), ...serverOrder.filter((id) => !draft.includes(id))]
+    : serverOrder;
+  
+  const testimonials = order.map((id) => byId.get(id)!);
+  const dirty = order.join() !== serverOrder.join();
+  const moved = serverOrder.map((v, i) => v !== order[i])
+
+  const saveOrder = () => orderFetcher.submit({ intent: "reorder", ids: order }, { method: "post", encType: "application/json" });
+  const discard = () => setDraft(null);
+  
+  const move = (index: number, delta: -1 | 1) => {
+    const next = [...order];
+    const [id] = next.splice(index, 1);
+    next.splice(index + delta, 0, id);
+    setDraft(next);
   };
+
+  const blocker = useBlocker(dirty);
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -70,33 +150,41 @@ export default function AdminTestimonials({ loaderData }: Route.ComponentProps) 
             Solo los marcados como visibles aparecen en el sitio. Si no hay ninguno visible, la sección se oculta.
           </p>
         </div>
-        {!adding && <Button onClick={() => setAdding(true)}>+ Nuevo testimonio</Button>}
+        <Button disabled={adding} onClick={() => setAdding(true)}>+ Nuevo testimonio</Button>
       </div>
 
-      {error && <Notice kind="error">{error}</Notice>}
+      {orderError && <Notice kind="error">{orderError}</Notice>}
 
-      {adding && (
-        <TestimonialForm
-          services={loaderData.services}
-          onSaved={(t) => {
-            setItems((list) => [...list, t]);
-            setAdding(false);
-          }}
-          onCancel={() => setAdding(false)}
-        />
+      {blocker.state === "blocked" && (
+        <div className="flex flex-wrap items-center gap-3 border-l-4 border-primary bg-paper px-4 py-3">
+          <span className="flex-1">Tienes cambios sin guardar. ¿Salir de todas formas?</span>
+          <Button variant="ghost" onClick={() => blocker.reset()}>
+            Quedarme
+          </Button>
+          <Button variant="danger" onClick={() => blocker.proceed()}>
+            Salir sin guardar
+          </Button>
+        </div>
       )}
 
-      {items.length === 0 && !adding && (
+      {adding &&
+        <TestimonialForm
+          services={loaderData.services}
+          onDone={() => setAdding(false)}
+        />
+      }
+
+      {testimonials.length === 0 && !adding && (
         <p className="bg-paper border border-line p-8 text-steel">Aún no hay testimonios.</p>
       )}
 
-      {items.map((t, i) => (
+      {testimonials.map((t, i) => (
         <div key={t.id} className="flex gap-3 items-start">
           <div className="flex flex-col pt-1">
             <button
               type="button"
               aria-label="Subir"
-              disabled={i === 0 || moving}
+              disabled={i === 0 || savingOrder}
               onClick={() => move(i, -1)}
               className="h-7 w-8 bg-paper border border-line text-xs hover:bg-charcoal hover:text-paper disabled:opacity-30 disabled:hover:bg-paper disabled:hover:text-charcoal"
             >
@@ -105,23 +193,30 @@ export default function AdminTestimonials({ loaderData }: Route.ComponentProps) 
             <button
               type="button"
               aria-label="Bajar"
-              disabled={i === items.length - 1 || moving}
+              disabled={i === testimonials.length - 1 || savingOrder}
               onClick={() => move(i, 1)}
               className="h-7 w-8 bg-paper border border-t-0 border-line text-xs hover:bg-charcoal hover:text-paper disabled:opacity-30 disabled:hover:bg-paper disabled:hover:text-charcoal"
             >
               ▼
             </button>
           </div>
-          <div className="flex-1 min-w-0">
+          <div className={`flex-1 min-w-0 border-l-4 ${moved[i] ? "border-primary" : "border-transparent"}`}>
             <TestimonialForm
               testimonial={t}
               services={loaderData.services}
-              onSaved={(saved) => setItems((list) => list.map((x) => (x.id === saved.id ? saved : x)))}
-              onDeleted={() => setItems((list) => list.filter((x) => x.id !== t.id))}
             />
           </div>
         </div>
       ))}
+
+      <div className="flex gap-2 justify-end">
+        <Button variant="ghost" disabled={!dirty || savingOrder} onClick={discard}>
+          Descartar
+        </Button>
+        <Button disabled={!dirty || savingOrder} onClick={saveOrder}>
+          {savingOrder ? "Guardando..." : "Guardar orden"}
+        </Button>
+      </div>
     </div>
   );
 }
@@ -129,62 +224,46 @@ export default function AdminTestimonials({ loaderData }: Route.ComponentProps) 
 function TestimonialForm({
   testimonial,
   services,
-  onSaved,
-  onDeleted,
-  onCancel,
+  onDone,
 }: {
   testimonial?: Testimonial;
   services: { id: string; title: string }[];
-  onSaved: (t: Testimonial) => void;
-  onDeleted?: () => void;
-  onCancel?: () => void;
+  onDone?: () => void;
 }) {
+  const fetcher = useFetcher<typeof action>();
+  const busy = fetcher.state !== "idle";
+  const error = fetcher.state === "idle" && fetcher.data && "error" in fetcher.data ? fetcher.data.error : null;
+
+  const base = toDraft(testimonial);
   const [draft, setDraft] = useState(() => toDraft(testimonial));
-  const [base, setBase] = useState(() => toDraft(testimonial));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState(false);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const dirty = !testimonial || (Object.keys(draft) as (keyof Draft)[]).some((k) => draft[k] !== base[k]);
   const valid = draft.client_name.trim() && draft.quote.trim();
 
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const { data } = testimonial
-        ? await adminFetch<{ data: Testimonial }>(`/testimonials/${testimonial.id}`, {
-            method: "PUT",
-            body: JSON.stringify(draft),
-          })
-        : await adminFetch<{ data: Testimonial }>("/testimonials", { method: "POST", body: JSON.stringify(draft) });
-      onSaved(data);
-      if (testimonial) {
-        setBase(toDraft(data));
-        setSavedFlash(true);
-        setTimeout(() => setSavedFlash(false), 2000);
-      }
-    } catch (err) {
-      setError(message(err));
-    } finally {
-      setBusy(false);
-    }
+  // The form sends three kinds of request, so here `send` is useful
+  const send = (body: TestimonialsRequest) => fetcher.submit(body, { method: "post", encType: "application/json" });
+  
+  const save = () =>
+    testimonial
+      ? send({ intent: "update", id: testimonial.id, values: draft })   // was `update` in the page
+      : send({ intent: "create", values: draft });                       // was `create` in the page
+
+  const remove = () => {                                                  // was `remove` in the page
+    if (testimonial) send({ intent: "delete", id: testimonial.id });
   };
 
-  const remove = async () => {
-    if (!testimonial) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await adminFetch(`/testimonials/${testimonial.id}`, { method: "DELETE" });
-      onDeleted?.();
-    } catch (err) {
-      setError(message(err));
-      setBusy(false);
-    }
-  };
-
+  // When this card's request finishes successfully
+  const succeeded = fetcher.state === "idle" && fetcher.data !== undefined && "ok" in fetcher.data;
+  useEffect(() => {
+    if (!succeeded) return;
+    if (!testimonial) return onDone?.();        // new form: close it (the new card appears from the loader)
+    setSavedFlash(true);                        // existing card: "✓ Guardado" for 2 seconds
+    const timer = setTimeout(() => setSavedFlash(false), 2000);
+    return () => clearTimeout(timer);
+  }, [succeeded]);
+    
   return (
     <div
       className={`border-2 p-6 flex flex-col gap-4 ${
@@ -235,8 +314,8 @@ function TestimonialForm({
         <Button disabled={busy || !dirty || !valid} onClick={save}>
           {busy ? "Guardando..." : testimonial ? "Guardar" : "Agregar"}
         </Button>
-        {onCancel && (
-          <Button variant="ghost" disabled={busy} onClick={onCancel}>
+        {!testimonial && (
+          <Button variant="ghost" disabled={busy} onClick={onDone}>
             Cancelar
           </Button>
         )}

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Service } from "~/pages/admin/Services";
+import type { Testimonial } from "~/pages/admin/Testimonials";
 
 // SITE SETTINGS
 
@@ -65,6 +66,59 @@ export async function reorderServices(db: SupabaseClient, ids: string[]) {
 /** Was deleteService. Returns false when there was nothing to delete (the old 404). */
 export async function deleteService(db: SupabaseClient, id: string) {
   const { data, error } = await db.from("services").delete().eq("id", id).select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+// TESTIMONIALS
+
+// The columns the admin form can write (no id, no display_order)
+export type TestimonialInput = Omit<Testimonial, "id" | "display_order">;
+
+export async function getTestimonials(db: SupabaseClient) {
+  const { data, error } = await db
+    .from("testimonials")
+    .select("*")
+    .order("display_order")
+    .order("created_at");
+  if (error) throw error;
+  return data as Testimonial[];
+}
+
+export async function createTestimonial(db: SupabaseClient, row: TestimonialInput) {
+  const { data: last, error: lastError } = await db
+    .from("testimonials")
+    .select("display_order")
+    .order("display_order", { ascending: false })
+    .limit(1);
+  if (lastError) throw lastError;
+  const display_order = (last[0]?.display_order ?? 0) + 1;
+
+  const { error } = await db.from("testimonials").insert({ ...row, display_order });
+  if (error) throw error;
+}
+
+export async function updateTestimonial(db: SupabaseClient, id: string, row: TestimonialInput) {
+  const { data, error } = await db.from("testimonials")
+    .update(row)
+    .eq("id", id)
+    .select("id");
+  if (error)
+    throw error;
+
+  return data.length > 0;
+}
+
+export async function reorderTestimonials(db: SupabaseClient, ids: string[]) {
+  const results = await Promise.all(
+    ids.map((id, i) => db.from("testimonials").update({ display_order: i + 1 }).eq("id", id)),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw failed.error;
+}
+
+export async function deleteTestimonial(db: SupabaseClient, id: string) {
+  const { data, error } = await db.from("testimonials").delete().eq("id", id).select("id");
   if (error) throw error;
   return data.length > 0;
 }
