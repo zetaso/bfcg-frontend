@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Service } from "~/pages/admin/Services";
+import type { Highlight, Service } from "~/pages/admin/Services";
 import type { Testimonial } from "~/pages/admin/Testimonials";
 
 // SITE SETTINGS
@@ -46,6 +46,44 @@ export async function getServices(db: SupabaseClient) {
     .order("display_order");
   if (error) throw error;
   return data as Service[];
+}
+
+/** The columns the edit form can write (no id, no display_order, no highlights). */
+export type ServiceInput = Omit<Service, "id" | "display_order" | "highlights">;
+
+/** Was getServiceById. null when the id doesn't exist (or isn't a valid uuid). */
+export async function getServiceById(db: SupabaseClient, id: string) {
+  const { data, error } = await db
+    .from("services")
+    .select("*, highlights:service_highlights (*)")
+    .eq("id", id)
+    .order("display_order", { referencedTable: "service_highlights" })
+    .maybeSingle();
+  if (error?.code === "22P02") return null; // "invalid input syntax for type uuid": the URL had garbage
+  if (error) throw error;
+  return data as Service | null;
+}
+
+/** Was createService. New services go at the end of the list. Returns the new id. */
+export async function createService(db: SupabaseClient, row: ServiceInput) {
+  const { data: last, error: lastError } = await db
+    .from("services")
+    .select("display_order")
+    .order("display_order", { ascending: false })
+    .limit(1);
+  if (lastError) throw lastError;
+  const display_order = (last[0]?.display_order ?? 0) + 1;
+
+  const { data, error } = await db.from("services").insert({ ...row, display_order }).select("id").single();
+  if (error) throw error;
+  return data.id as string;
+}
+
+/** Was updateService. Returns false when the id doesn't exist. */
+export async function updateService(db: SupabaseClient, id: string, row: ServiceInput) {
+  const { data, error } = await db.from("services").update(row).eq("id", id).select("id");
+  if (error) throw error;
+  return data.length > 0;
 }
 
 /** Was updateService with only { is_active }. */
@@ -119,6 +157,50 @@ export async function reorderTestimonials(db: SupabaseClient, ids: string[]) {
 
 export async function deleteTestimonial(db: SupabaseClient, id: string) {
   const { data, error } = await db.from("testimonials").delete().eq("id", id).select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+// SERVICE HIGHLIGHTS
+
+/** The columns the highlight form can write. */
+export type HighlightInput = Pick<Highlight, "item_type" | "title" | "content">;
+
+/** Was createHighlight. New ones go at the end of that service's list. */
+export async function createHighlight(db: SupabaseClient, serviceId: string, row: HighlightInput) {
+  const { data: last, error: lastError } = await db
+    .from("service_highlights")
+    .select("display_order")
+    .eq("service_id", serviceId)
+    .order("display_order", { ascending: false })
+    .limit(1);
+  if (lastError) throw lastError;
+  const display_order = (last[0]?.display_order ?? 0) + 1;
+
+  const { error } = await db.from("service_highlights").insert({ ...row, service_id: serviceId, display_order });
+  if (error) throw error;
+}
+
+/** Was updateHighlight. Also matches service_id, so a highlight can only be edited from its own service's page. */
+export async function updateHighlight(db: SupabaseClient, serviceId: string, id: string, row: HighlightInput) {
+  const { data, error } = await db
+    .from("service_highlights")
+    .update(row)
+    .eq("id", id)
+    .eq("service_id", serviceId)
+    .select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+/** Was deleteHighlight. */
+export async function deleteHighlight(db: SupabaseClient, serviceId: string, id: string) {
+  const { data, error } = await db
+    .from("service_highlights")
+    .delete()
+    .eq("id", id)
+    .eq("service_id", serviceId)
+    .select("id");
   if (error) throw error;
   return data.length > 0;
 }
