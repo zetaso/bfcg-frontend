@@ -1,33 +1,18 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import SectionTitle from "../SectionTitle";
-// import { useSettings } from "../../lib/settings";
+import { useSettings } from "../../lib/settings";
 
-// type Service = {
-//   id: string;
-//   item_type?: string;
-//   title?: string | null;
-//   content: string;
-// };
-
-export default function ServicesComponent({ services }: { services: any[]}) {
-  // const t = useSettings();
+export default function ServicesComponent({ services }: { services: any[] }) {
+  const t = useSettings();
 
   return (
     <section id="servicios" className="bg-mist py-20 scroll-mt-20">
       <div className="max-w-300 mx-auto px-4 flex flex-col gap-14">
-        {/* <SectionTitle
+        <SectionTitle
           title={t("services.title")}
           subtitle={t("services.subtitle")}
-        /> */}
+        />
 
-        {/* {loading && <p className="text-center text-steel">Cargando servicios...</p>} */}
-
-        {/* {error && (
-          <p className="border-l-4 border-danger bg-paper px-4 py-3 text-danger">{error}</p>
-        )} */}
-
-        {/* {!loading && !error && ( */}
           <div className="grid md:grid-cols-2 border-t border-l border-line">
             {services.map((service) => (
               <div key={service.id} className="border-b border-r border-line">
@@ -61,7 +46,7 @@ export default function ServicesComponent({ services }: { services: any[]}) {
                         className="px-5 py-2.5 bg-primary text-charcoal text-sm font-bold uppercase tracking-wide
                           hover:bg-primary-dark transition-colors duration-150"
                       >
-                        {/* {t("services.cta_label")} */}
+                        {t("services.cta_label")}
                       </Link>
                     </div>
                   </div>
@@ -69,7 +54,6 @@ export default function ServicesComponent({ services }: { services: any[]}) {
               </div>
             ))}
           </div>
-        {/* )} */}
       </div>
     </section>
   );
