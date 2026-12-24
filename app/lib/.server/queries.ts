@@ -4,7 +4,7 @@ import { anonClient, userClient } from "./supabase";
 export async function getActiveServices() {
   const { data, error } = await anonClient()
     .from("services")
-    .select("id, slug, title, short_description, image_url")
+    .select("id, slug, title, short_description, price_text, image_url")
     .eq("is_active", true)
     .order("display_order");
   if (error) throw error;

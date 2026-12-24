@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { IconPlus } from "@tabler/icons-react";
 
 type Highlight = {
   id: string;
@@ -53,32 +54,48 @@ export default function ServiceDetailComponent({ service }: { service: any }) {
               </p>
 
               {groups.length > 0 && (
-                <div className="flex flex-col gap-3 border-t border-line pt-8">
+                <div className="border-y border-line divide-y divide-line">
                   {groups.map(([type, items], index) => {
                     const isOpen = openIndex === index;
                     return (
-                      <div key={type} className="border border-line">
-                        <button
-                          type="button"
-                          onClick={() => setOpenIndex(isOpen ? null : index)}
-                          aria-expanded={isOpen}
-                          className={`w-full flex justify-between items-center px-5 py-4 text-left font-display text-lg font-semibold
-                            transition-colors duration-150
-                            ${isOpen ? "bg-primary text-charcoal" : "bg-paper text-ink hover:bg-primary-soft"}`}
+                      <div key={type}>
+                        <h2>
+                          <button
+                            type="button"
+                            onClick={() => setOpenIndex(isOpen ? null : index)}
+                            aria-expanded={isOpen}
+                            aria-controls={`detalle-${type}`}
+                            className="group w-full flex justify-between items-center gap-4 py-5 text-left font-display text-xl
+                              font-semibold text-ink cursor-pointer"
+                          >
+                            <span className="group-hover:underline decoration-primary decoration-2 underline-offset-8">
+                              {TYPE_LABELS[type] ?? type}
+                            </span>
+                            <IconPlus
+                              size={22}
+                              aria-hidden="true"
+                              className={`shrink-0 text-steel transition-transform duration-200 ${isOpen ? "rotate-135" : ""}`}
+                            />
+                          </button>
+                        </h2>
+                        {/* Always rendered (so search engines see it); 0fr → 1fr animates the height */}
+                        <div
+                          id={`detalle-${type}`}
+                          inert={!isOpen}
+                          className={`grid transition-[grid-template-rows] duration-200 ease-out
+                            ${isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
                         >
-                          {TYPE_LABELS[type] ?? type}
-                          <span className="text-sm">{isOpen ? "▲" : "▼"}</span>
-                        </button>
-                        {isOpen && (
-                          <div className="bg-primary-soft border-t border-line px-6 py-6 flex flex-col gap-5">
-                            {items.map((h) => (
-                              <div key={h.id} className="border-l-4 border-primary pl-4">
-                                {h.title && <h3 className="font-semibold text-ink mb-1">{h.title}</h3>}
-                                <p className="text-charcoal">{h.content}</p>
-                              </div>
-                            ))}
+                          <div className="overflow-hidden">
+                            <div className="flex flex-col gap-6 pb-7">
+                              {items.map((h) => (
+                                <div key={h.id}>
+                                  {h.title && <h3 className="font-semibold text-ink mb-1">{h.title}</h3>}
+                                  <p className="text-charcoal leading-relaxed whitespace-pre-line">{h.content}</p>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        )}
+                        </div>
                       </div>
                     );
                   })}
