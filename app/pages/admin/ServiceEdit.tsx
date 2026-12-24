@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent} from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent} from "react";
 import { data, Link, redirect, useBlocker, useFetcher } from "react-router";
 import type { Route } from "./+types/ServiceEdit";
 import { Button, ConfirmButton, Field, Notice, Panel, inputClass } from "../../components/admin/ui";
@@ -16,6 +16,8 @@ import {
   type ServiceInput,
 } from "~/lib/.server/adminQueries";
 import { slugify } from "~/lib/slugify";
+import { resizeImage } from "~/lib/resizeImage";
+import type { action as uploadAction } from "./Upload";
 
 // FORM VALUES
 // What the inputs hold: plain strings ("" for empty), unlike the database, which has nulls.
@@ -194,6 +196,39 @@ function ServiceEditor({ service }: { service: Service | null }) {
     setSaved(false);
   };
 
+  // Image upload: its own fetcher, so it doesn't mix with "save"
+  const uploader = useFetcher<typeof uploadAction>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [resizing, setResizing] = useState(false);
+  const [resizeError, setResizeError] = useState<string | null>(null);
+
+  const uploading = resizing || uploader.state !== "idle";
+  const serverError = uploader.data && "error" in uploader.data ? uploader.data.error : null;
+  const imageError = uploading ? null : (resizeError ?? serverError);
+
+  const onPickImage = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so picking the same file again still fires onChange
+    if (!file) return;
+
+    setResizeError(null);
+    setResizing(true);
+    try {
+      const body = new FormData();
+      body.append("file", await resizeImage(file), "image"); // "file" = the name Upload.ts reads
+      uploader.submit(body, { method: "post", action: "/admin/upload", encType: "multipart/form-data" });
+    } catch (err) {
+      setResizeError(err instanceof Error ? err.message : "No se pudo procesar la imagen.");
+    } finally {
+      setResizing(false);
+    }
+  };
+
+  // The upload finished: put the new URL in the form. "Guardar" is what stores it in the service.
+  useEffect(() => {
+    if (uploader.data && "url" in uploader.data) set("image_url", uploader.data.url);
+  }, [uploader.data]);
+
   // Set while saving: creating ends in a redirect, which the blocker below must let through.
   const submitting = useRef(false);
 
@@ -264,7 +299,7 @@ function ServiceEditor({ service }: { service: Service | null }) {
         <Panel
           title="Información"
           actions={
-            <Button type="submit" disabled={busy || !dirty}>
+            <Button type="submit" disabled={busy || uploading || !dirty}>
               {busy ? "Guardando..." : isNew ? "Crear servicio" : "Guardar"}
             </Button>
           }
@@ -318,7 +353,8 @@ function ServiceEditor({ service }: { service: Service | null }) {
             </Field>
           </div>
 
-          <Field label="Imagen">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold text-ink">Imagen</span>
             <div className="flex flex-wrap items-start gap-4">
               {form.image_url ? (
                 <img src={form.image_url} alt="" className="h-32 w-56 object-cover border border-line" />
@@ -328,19 +364,19 @@ function ServiceEditor({ service }: { service: Service | null }) {
                 </div>
               )}
               <div className="flex flex-col gap-2">
-                {/* TODO step 6: resize in the browser and upload through a resource route */}
-                <Button variant="dark" disabled>
-                  {form.image_url ? "Cambiar imagen" : "Subir imagen"}
+                <Button variant="dark" disabled={busy || uploading} onClick={() => fileInput.current?.click()}>
+                  {uploading ? "Subiendo..." : form.image_url ? "Cambiar imagen" : "Subir imagen"}
                 </Button>
+                <input ref={fileInput} type="file" accept="image/*" onChange={onPickImage} className="hidden" />
                 {form.image_url && (
-                  <Button variant="ghost" onClick={() => set("image_url", "")}>
+                  <Button variant="ghost" disabled={uploading} onClick={() => set("image_url", "")}>
                     Quitar imagen
                   </Button>
                 )}
-                <span className="text-xs text-steel">La subida de imágenes estará disponible pronto.</span>
+                {imageError && <Notice kind="error">{imageError}</Notice>}
               </div>
             </div>
-          </Field>
+          </div>
 
           <label className="flex items-center gap-3 cursor-pointer select-none">
             <input
