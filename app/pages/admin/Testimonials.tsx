@@ -186,7 +186,7 @@ export default function AdminTestimonials({ loaderData }: Route.ComponentProps) 
               aria-label="Subir"
               disabled={i === 0 || savingOrder}
               onClick={() => move(i, -1)}
-              className="h-7 w-8 bg-paper border border-line text-xs hover:bg-charcoal hover:text-paper disabled:opacity-30 disabled:hover:bg-paper disabled:hover:text-charcoal"
+              className="h-7 w-8 cursor-pointer disabled:cursor-not-allowed bg-paper border border-line text-xs hover:bg-charcoal hover:text-paper disabled:opacity-30 disabled:hover:bg-paper disabled:hover:text-charcoal"
             >
               ▲
             </button>
@@ -195,7 +195,7 @@ export default function AdminTestimonials({ loaderData }: Route.ComponentProps) 
               aria-label="Bajar"
               disabled={i === testimonials.length - 1 || savingOrder}
               onClick={() => move(i, 1)}
-              className="h-7 w-8 bg-paper border border-t-0 border-line text-xs hover:bg-charcoal hover:text-paper disabled:opacity-30 disabled:hover:bg-paper disabled:hover:text-charcoal"
+              className="h-7 w-8 cursor-pointer disabled:cursor-not-allowed bg-paper border border-t-0 border-line text-xs hover:bg-charcoal hover:text-paper disabled:opacity-30 disabled:hover:bg-paper disabled:hover:text-charcoal"
             >
               ▼
             </button>

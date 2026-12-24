@@ -28,7 +28,7 @@ const TABS = [
 export default function AdminLayout({ loaderData }: Route.ComponentProps) {
   return (
     <div className="min-h-screen bg-mist flex flex-col">
-      <header className="bg-charcoal text-paper border-b-4 border-primary">
+      <header className="bg-charcoal text-paper">
         <div className="max-w-300 mx-auto px-4 h-16 flex items-center justify-between gap-4">
           <span className="font-display text-lg font-bold">
             BFCG <span className="text-primary">Admin</span>

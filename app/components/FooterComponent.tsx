@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import { useSettings } from "../lib/settings";
 
 const LINKS = [
-  { text: "Inicio", to: "/" },
+  { text: "Inicio", to: "/#home" },
   { text: "Nosotros", to: "/#nosotros" },
   { text: "Servicios", to: "/servicios" },
   { text: "Contáctanos", to: "/#contacto" },

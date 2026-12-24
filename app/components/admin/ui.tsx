@@ -39,7 +39,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`px-4 py-2.5 text-sm font-bold uppercase tracking-wide transition-colors duration-150
+      className={`px-4 py-2.5 text-sm font-bold uppercase tracking-wide cursor-pointer transition-colors duration-150
         disabled:opacity-50 disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
     />
   );

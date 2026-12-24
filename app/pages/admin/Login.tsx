@@ -106,7 +106,7 @@ export default function AdminLogin({ actionData }: Route.ComponentProps) {
           type="submit"
           disabled={busy}
           className="h-12 bg-primary text-charcoal text-lg font-bold uppercase hover:bg-primary-dark
-            transition-colors duration-150 disabled:opacity-60"
+            cursor-pointer transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {busy ? "Ingresando..." : "Ingresar"}
         </button>
