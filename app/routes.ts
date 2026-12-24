@@ -19,6 +19,7 @@ export default [
     route("admin/logout", "./pages/admin/Logout.ts"),
     route("admin/session", "./pages/admin/Session.ts"),
     route("admin/upload", "./pages/admin/Upload.ts"),
+    route("contacto", "./pages/Contact.ts"),
     route("admin", "./layouts/Admin.tsx", [
         index("./pages/admin/Settings.tsx"),
         route("servicios", "./pages/admin/Services.tsx"),

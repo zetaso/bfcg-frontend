@@ -33,6 +33,8 @@ export const DEFAULT_SETTINGS = {
   "contact.whatsapp_url": "https://wa.me/56944123994",
   "contact.linkedin_url": "https://www.linkedin.com/company/bfcg-consultoria-e-ingenieria-spa",
   "contact.instagram_url": "https://www.instagram.com/bfcgasesoria/",
+  "contact.success_message": "¡Mensaje enviado! Te responderemos pronto.",
+  "contact.error_message": "No se pudo enviar. Intenta de nuevo o escríbenos por otro canal.",
 
   "footer.company_name": "BFCG Consultoría e Ingeniería SPA",
   "footer.rights": "Todos los derechos reservados.",

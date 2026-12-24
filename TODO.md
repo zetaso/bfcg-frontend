@@ -203,7 +203,7 @@ contact endpoint`). Visitors must get clear feedback: sending, sent, or what wen
     Its API key is a Worker secret (`RESEND_API_KEY` in `.dev.vars` / `wrangler secret put`).
     Sending from `@bfcg.cl` needs DNS records on the domain (step 9); until then use the provider's
     test sender to your own address.
-- [ ] Route `contacto` (`app/pages/Contact.ts`): a `loader` that redirects to `/#contacto` (the old
+- [x] Route `contacto` (`app/pages/Contact.ts`): a `loader` that redirects to `/#contacto` (the old
       site's URL, see step 3) and an `action` that:
   - runs `assertSameOrigin`;
   - validates on the server (all fields required, valid email format, length limits such as 5000
@@ -211,13 +211,13 @@ contact endpoint`). Visitors must get clear feedback: sending, sent, or what wen
   - inserts the row with `anonClient()`, then sends the email; if only the email fails, still report
     success to the visitor and log the error;
   - returns `{ ok: true }`.
-- [ ] **Spam protection** (a public form gets bots within days):
+- [x] **Spam protection** (a public form gets bots within days):
   - a hidden honeypot input; if it's filled, pretend success and store nothing;
   - rate limit per IP with a second Rate Limiting binding (e.g. 3 messages / 60 s);
   - Cloudflare Turnstile (free CAPTCHA, usually invisible): widget in the form, token verified in the
     action. Site key public, secret key as a Worker secret.
-- [ ] `ContactComponent` uses `useFetcher` (`<fetcher.Form method="post" action="/contacto">`), so
-      the page doesn't navigate and the form also works with JS disabled. Feedback:
+- [x] `ContactComponent` uses `useFetcher` (`<fetcher.Form method="post" action="/contacto">`), so
+      the page doesn't navigate (it needs JS, because Turnstile does). Feedback:
   - button shows "Enviando..." and is disabled while sending;
   - **success:** a visible confirmation ("¡Mensaje enviado! Te responderemos pronto.") and the
     fields are cleared;
@@ -230,7 +230,11 @@ contact endpoint`). Visitors must get clear feedback: sending, sent, or what wen
 - [ ] Optional: admin page `admin/mensajes` listing messages, with "marcar como atendido".
 - [ ] Test: success, a server validation error, the email API down (message still stored), the
       honeypot, the rate limit, and JS disabled.
-- [ ] Commit: "Make the contact form send messages, with feedback".
+- [x] Commit: "Make the contact form send messages, with feedback".
+
+Status: messages are saved and emailed through Resend (design in `app/lib/.server/contactEmailTemplate.ts`).
+Left for launch: the final inbox (`CONTACT_EMAIL_TO`), real Turnstile keys, and a sending subdomain such as
+`web.bfcg.cl` verified in Resend (`CONTACT_EMAIL_FROM`), so the Zoho records on the root stay untouched.
 
 ## Step 6b: About page `/nosotros` (≈3 h)
 

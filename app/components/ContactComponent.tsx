@@ -1,7 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useFetcher } from "react-router";
+import type { action } from "~/pages/Contact";
 import SectionTitle from "./SectionTitle";
 import { useSettings } from "../lib/settings";
 import { IconBrandInstagram, IconBrandLinkedin, IconBrandWhatsapp, IconMail } from "@tabler/icons-react";
+import Turnstile from "./Turnstile";
 
 type Field = "nombre" | "apellido" | "email" | "telefono" | "mensaje";
 
@@ -18,7 +21,7 @@ const inputClass = (hasError: boolean) =>
   `w-full h-12 px-3 bg-paper text-charcoal placeholder:text-steel border-2 outline-none
    focus:border-primary ${hasError ? "border-danger" : "border-paper"}`;
 
-export default function ContactComponent() {
+export default function ContactComponent({ siteKey }: { siteKey: string }) {
   const t = useSettings();
   const [values, setValues] = useState(EMPTY);
 
@@ -32,19 +35,31 @@ export default function ContactComponent() {
   ].filter((c) => c.href);
   const [errors, setErrors] = useState<Partial<Record<Field, boolean>>>({});
 
+  const fetcher = useFetcher<typeof action>();
+  const sending = fetcher.state !== "idle";
+  const result = sending ? undefined : fetcher.data;
+
+  const [touched, setTouched] = useState(false); // load Turnstile only when someone uses the form
+  const [attempt, setAttempt] = useState(0); // each token works once: a new key makes a new widget
+
+  useEffect(() => {
+    if (!fetcher.data) return;
+    setAttempt((n) => n + 1);
+    if (fetcher.data.ok) setValues(EMPTY);
+    else setErrors(Object.fromEntries(fetcher.data.fields.map((f) => [f, true])));
+  }, [fetcher.data]);
+
   const update = (name: Field, value: string) => {
     setValues((v) => ({ ...v, [name]: value }));
     setErrors((e) => ({ ...e, [name]: false }));
   };
 
   const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
     const missing = Object.fromEntries(
       (Object.keys(values) as Field[]).map((k) => [k, !values[k].trim()]),
     );
     setErrors(missing);
-    if (Object.values(missing).some(Boolean)) return;
-    // TODO: hook up to the contact endpoint
+    if (Object.values(missing).some(Boolean)) e.preventDefault();
   };
 
   return (
@@ -53,7 +68,14 @@ export default function ContactComponent() {
         <SectionTitle title={t("contact.title")} />
 
         <div className="flex flex-col md:flex-row gap-0 border border-charcoal">
-          <form onSubmit={onSubmit} noValidate className="md:w-2/3 bg-graphite p-8 md:p-10 flex flex-col gap-5">
+          <fetcher.Form
+            method="post"
+            action="/contacto"
+            onSubmit={onSubmit}
+            onFocus={() => setTouched(true)}
+            noValidate
+            className="relative md:w-2/3 bg-graphite p-8 md:p-10 flex flex-col gap-5"
+          >
             <h3 className="text-2xl font-semibold text-paper">{t("contact.form_title")}</h3>
             <div className="grid gap-5 sm:grid-cols-2">
               {FIELDS.map((f) => (
@@ -65,6 +87,8 @@ export default function ContactComponent() {
                   placeholder={errors[f.name] ? `${f.label} es obligatorio` : f.label}
                   aria-invalid={errors[f.name] || undefined}
                   className={inputClass(!!errors[f.name])}
+                  name={f.name}
+                  aria-label={f.label}
                 />
               ))}
             </div>
@@ -74,15 +98,33 @@ export default function ContactComponent() {
               placeholder={errors.mensaje ? "El mensaje es obligatorio" : "Mensaje"}
               aria-invalid={errors.mensaje || undefined}
               className={`${inputClass(!!errors.mensaje)} h-40 py-3 resize-none`}
+              name="mensaje"
+              aria-label="Mensaje"
             />
+            {/* Honeypot: off-screen, only bots fill it */}
+            <div aria-hidden="true" className="absolute -left-[9999px]">
+              <input name="sitio_web" tabIndex={-1} autoComplete="off" />
+            </div>
+            {touched && <Turnstile key={attempt} siteKey={siteKey} />}
+            {result?.ok && (
+              <p role="status" className="border-l-4 border-primary bg-paper px-4 py-3 text-charcoal">
+                {t("contact.success_message")}
+              </p>
+            )}
+            {result && !result.ok && (
+              <p role="alert" className="border-l-4 border-danger bg-paper px-4 py-3 text-danger">
+                {result.message ?? t("contact.error_message")}
+              </p>
+            )}
             <button
               type="submit"
-              className="self-start px-8 py-3 bg-primary text-charcoal font-bold uppercase tracking-wide
-                hover:bg-primary-dark transition-colors duration-150"
+              disabled={sending}
+              className="self-start px-8 py-3 bg-primary text-charcoal font-bold uppercase tracking-wide cursor-pointer
+                hover:bg-primary-dark transition-colors duration-150 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              {t("contact.submit_label")}
+              {sending ? "Enviando..." : t("contact.submit_label")}
             </button>
-          </form>
+          </fetcher.Form>
 
           <div className="md:w-1/3 bg-ink p-8 md:p-10 flex flex-col gap-6">
             <h3 className="text-2xl font-semibold text-paper">{t("contact.channels_title")}</h3>

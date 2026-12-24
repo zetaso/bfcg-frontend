@@ -5,10 +5,11 @@ import TestimonialsComponent from "../components/TestimonialsComponent";
 import ContactComponent from "../components/ContactComponent";
 import { getActiveServices, getTestimonials } from "~/lib/.server/queries";
 import type { Route } from "./+types/Home";
+import { getEnv } from "~/lib/.server/env";
 
 export async function loader() {
   const [services, testimonials] = await Promise.all([getActiveServices(), getTestimonials()]);
-  return { services, testimonials };
+  return { services, testimonials, siteKey: getEnv("TURNSTILE_SITE_KEY") };
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -18,7 +19,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       <AboutComponent/>
       <ServicesComponent services={loaderData.services}/>
       <TestimonialsComponent testimonials={loaderData.testimonials}/>
-      <ContactComponent/>
+      <ContactComponent siteKey={loaderData.siteKey} />
     </div>
   );
 }
